@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Micro Task - Gmail Sell</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .hidden { display: none !important; }
+        .app-container { max-width: 480px; margin: 0 auto; background: white; min-height: 100vh; position: relative; box-shadow: 0 0 15px rgba(0,0,0,0.1); }
+        .bottom-nav { position: absolute; bottom: 0; width: 100%; background: white; border-top: 1px solid #ddd; display: flex; justify-space: around; justify-content: space-around; padding: 10px 0; z-index: 50; }
+        .plus-btn { background: #ff0000; color: white; width: 55px; height: 55px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; transform: translateY(-25px); box-shadow: 0 4px 10px rgba(255,0,0,0.4); border: 4px solid white; }
+    </style>
+</head>
+<body>
+
+<div class="app-container flex flex-col h-screen">
+    <div id="auth-section" class="p-6 mt-10 flex-1">
+        <div class="text-center mb-8">
+            <i class="fas fa-envelope-open-text text-5xl text-red-600 mb-4"></i>
+            <h2 class="text-3xl font-bold text-gray-800">Micro Task App</h2>
+            <p class="text-gray-500 text-sm mt-1">Login or create an account</p>
+        </div>
+        <input type="email" id="email" placeholder="Email Address" class="w-full p-4 border rounded-lg mb-4 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-400">
+        <input type="password" id="password" placeholder="Password" class="w-full p-4 border rounded-lg mb-6 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-400">
+        <button onclick="login()" class="w-full bg-red-600 hover:bg-red-700 text-white p-4 rounded-lg mb-3 font-bold text-lg transition duration-200 shadow-md">Login</button>
+        <button onclick="signup()" class="w-full bg-gray-800 hover:bg-gray-900 text-white p-4 rounded-lg font-bold text-lg transition duration-200 shadow-md">Sign Up</button>
+    </div>
+
+    <div id="main-app" class="hidden h-full flex flex-col w-full absolute top-0 left-0 bg-gray-100">
+        
+        <div class="bg-red-600 text-white p-4 flex justify-between items-center shadow-md z-10">
+            <button onclick="openAdminPanel()" class="text-2xl hover:text-gray-200 transition"><i class="fas fa-bars"></i></button>
+            <h1 class="font-bold text-xl tracking-wide">Gmail Market</h1>
+            <div class="bg-red-800 px-3 py-1 rounded-full text-sm font-bold shadow-inner">
+                <i class="fas fa-wallet mr-1"></i> <span id="user-balance">৳ 0</span>
+            </div>
+        </div>
+
+        <div id="content-area" class="flex-1 p-4 overflow-y-auto pb-24 relative bg-gray-50">
+            
+            <div id="home-view">
+                <div class="flex justify-between items-center mb-4 border-b pb-2">
+                    <h2 class="font-bold text-xl text-gray-800">Available Tasks</h2>
+                    <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-bold">Live</span>
+                </div>
+                <div id="task-list" class="space-y-3">
+                    </div>
+                <button onclick="openWithdraw()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-lg mt-6 font-bold shadow-md transition duration-200 text-lg">
+                    <i class="fas fa-money-bill-wave mr-2"></i> Withdraw Balance
+                </button>
+            </div>
+
+            <div id="create-task-view" class="hidden">
+                <button onclick="switchTab('home-view')" class="mb-4 text-red-600 font-bold"><i class="fas fa-arrow-left mr-1"></i> Back</button>
+                <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                    <h2 class="font-bold text-2xl mb-4 text-gray-800 border-b pb-2"><i class="fas fa-plus-circle text-red-500 mr-2"></i>Post New Task</h2>
+                    
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Task Title</label>
+                    <input type="text" id="task-title" placeholder="E.g. Create Fresh Gmail" class="w-full p-3 border rounded-lg mb-3 bg-gray-50 focus:ring-2 focus:ring-red-400">
+
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Category</label>
+                    <input type="text" id="task-category" placeholder="E.g. Fresh Gmail" class="w-full p-3 border rounded-lg mb-3 bg-gray-50 focus:ring-2 focus:ring-red-400">
+
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Description / Rules</label>
+                    <textarea id="task-desc" rows="3" placeholder="কাজের নিয়মাবলি এখানে লিখুন..." class="w-full p-3 border rounded-lg mb-3 bg-gray-50 focus:ring-2 focus:ring-red-400"></textarea>
+
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Total Workers (Slots)</label>
+                    <input type="number" id="task-slots" placeholder="E.g. 500" class="w-full p-3 border rounded-lg mb-3 bg-gray-50 focus:ring-2 focus:ring-red-400">
+                    
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Reward per Submit (Taka)</label>
+                    <input type="number" id="task-reward" placeholder="E.g. 5" class="w-full p-3 border rounded-lg mb-6 bg-gray-50 focus:ring-2 focus:ring-red-400">
+                    
+                    <button onclick="postTask()" class="w-full bg-red-600 hover:bg-red-700 text-white p-4 rounded-lg font-bold text-lg shadow-md transition">Publish Task</button>
+                </div>
+            </div>
+
+            <div id="task-submit-view" class="hidden">
+                <button onclick="switchTab('home-view')" class="mb-4 text-red-600 font-bold"><i class="fas fa-arrow-left mr-1"></i> Back</button>
+                
+                <div class="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden mb-5">
+                    <div class="bg-red-50 p-4 border-b border-red-100 flex justify-between items-center">
+                        <h3 class="font-bold text-red-700 text-lg" id="submit-view-category">Category: </h3>
+                        <span class="bg-red-600 text-white text-xs px-2 py-1 rounded font-bold" id="display-reward"></span>
+                    </div>
+                    <div class="p-4">
+                        <h4 class="font-bold text-gray-800 text-lg mb-1" id="submit-view-title"></h4>
+                        <div class="text-sm text-gray-600 whitespace-pre-line bg-gray-50 p-3 rounded border mb-3" id="submit-view-desc"></div>
+                        <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 text-xs p-2 rounded text-center font-bold">
+                            আপনি এই কাজটি সর্বোচ্চ ১০ বার জমা দিতে পারবেন।
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                    <input type="hidden" id="current-task-id">
+                    <input type="hidden" id="current-task-reward">
+                    <input type="email" id="gmail-name" placeholder="Gmail Address (e.g. name@gmail.com)" class="w-full p-3 border rounded-lg mb-3 bg-gray-50 focus:ring-2 focus:ring-red-400">
+                    <input type="text" id="gmail-pass" placeholder="Gmail Password" class="w-full p-3 border rounded-lg mb-5 bg-gray-50 focus:ring-2 focus:ring-red-400">
+                    <button onclick="submitTask()" class="w-full bg-green-600 hover:bg-green-700 text-white p-4 rounded-lg font-bold text-lg shadow-md transition">Submit Account</button>
+                </div>
+            </div>
+
+            <div id="withdraw-view" class="hidden">
+                <button onclick="switchTab('home-view')" class="mb-4 text-red-600 font-bold"><i class="fas fa-arrow-left mr-1"></i> Back</button>
+                <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-100">
+                    <h2 class="font-bold text-2xl mb-4 text-gray-800 border-b pb-2">Withdraw Funds</h2>
+                    <div class="bg-blue-50 border border-blue-200 p-3 rounded-lg mb-5 text-sm text-blue-800 flex items-start">
+                        <i class="fas fa-info-circle mt-1 mr-2 text-blue-500"></i>
+                        <span>Minimum withdrawal is <b>50 Taka</b>. Payment is sent via <b>Bkash</b> only.</span>
+                    </div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Bkash Personal Number</label>
+                    <input type="number" id="bkash-number" placeholder="01XXXXXXXXX" class="w-full p-3 border rounded-lg mb-4 bg-gray-50 focus:ring-2 focus:ring-blue-400">
+                    
+                    <label class="block text-sm font-bold text-gray-700 mb-1">Amount</label>
+                    <input type="number" id="withdraw-amount" placeholder="Minimum 50" class="w-full p-3 border rounded-lg mb-6 bg-gray-50 focus:ring-2 focus:ring-blue-400">
+                    
+                    <button onclick="requestWithdraw()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-lg font-bold text-lg shadow-md transition">Send Request</button>
+                </div>
+            </div>
+
+            <div id="admin-view" class="hidden">
+                <button onclick="switchTab('home-view')" class="mb-4 text-red-600 font-bold"><i class="fas fa-arrow-left mr-1"></i> Back</button>
+                <h2 class="font-bold text-2xl text-red-600 mb-6 text-center"><i class="fas fa-user-shield mr-2"></i>Admin Dashboard</h2>
+                
+                <h3 class="font-bold text-gray-800 mb-2 border-b pb-1">Pending Gmail Submissions</h3>
+                <div id="admin-submissions" class="bg-white border rounded-lg shadow-sm p-3 mb-6 max-h-64 overflow-y-auto space-y-2"></div>
+
+                <h3 class="font-bold text-gray-800 mb-2 border-b pb-1">Withdrawal Requests</h3>
+                <div id="admin-withdrawals" class="bg-white border rounded-lg shadow-sm p-3 max-h-64 overflow-y-auto space-y-2"></div>
+            </div>
+
+        </div>
+
+        <div class="bottom-nav">
+            <button onclick="switchTab('home-view')" class="text-gray-500 hover:text-red-600 text-2xl transition"><i class="fas fa-home"></i></button>
+            <button onclick="openCreateTask()" class="plus-btn transition hover:scale-105"><i class="fas fa-plus"></i></button>
+            <button onclick="firebase.auth().signOut()" class="text-gray-500 hover:text-red-600 text-2xl transition"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ================= 1. FIREBASE CONFIGURATION =================
+    const firebaseConfig = {
+        apiKey: "AIzaSyDx5xKAhbKMvzvXntwXVwFyMtzsd_mcJ9Q",
+        authDomain: "micro-8ce12.firebaseapp.com",
+        databaseURL: "https://micro-8ce12-default-rtdb.firebaseio.com",
+        projectId: "micro-8ce12",
+        storageBucket: "micro-8ce12.firebasestorage.app",
+        messagingSenderId: "1081870116134",
+        appId: "1:1081870116134:web:b9e30515547dc894d84de7",
+        measurementId: "G-NV7Q8GK69X"
+    };
+
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    // ================= VARIABLES =================
+    let currentUser = null;
+    const PIN_CODE = "752300";
+    const MAX_SUBMISSIONS = 10;
+
+    // ================= 2. AUTHENTICATION LISTENER =================
+    auth.onAuthStateChanged(user => {
+        if (user) {
+            currentUser = user;
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            loadUserData();
+            loadTasks();
+        } else {
+            currentUser = null;
+            document.getElementById('auth-section').classList.remove('hidden');
+            document.getElementById('main-app').classList.add('hidden');
+        }
+    });
+
+    function signup() {
+        const email = document.getElementById('email').value.trim();
+        const pass = document.getElementById('password').value;
+        if(!email || !pass) return alert("Enter email and password!");
+        auth.createUserWithEmailAndPassword(email, pass).then(cred => {
+            db.ref('users/' + cred.user.uid).set({ balance: 0 });
+            alert("Account created successfully!");
+        }).catch(err => alert(err.message));
+    }
+
+    function login() {
+        const email = document.getElementById('email').value.trim();
+        const pass = document.getElementById('password').value;
+        if(!email || !pass) return alert("Enter email and password!");
+        auth.signInWithEmailAndPassword(email, pass).catch(err => alert(err.message));
+    }
+
+    // ================= 3. UI NAVIGATION =================
+    function switchTab(tabId) {
+        const tabs = ['home-view', 'create-task-view', 'task-submit-view', 'withdraw-view', 'admin-view'];
+        tabs.forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById(tabId).classList.remove('hidden');
+        if(tabId === 'home-view') loadTasks();
+    }
+
+    function openCreateTask() {
+        const pin = prompt("নতুন কাজ পোস্ট করার পিন নাম্বার দিন:");
+        if (pin === PIN_CODE) {
+            switchTab('create-task-view');
+        } else if (pin !== null) {
+            alert("❌ Incorrect PIN!");
+        }
+    }
+
+    function openAdminPanel() {
+        const pin = prompt("এডমিন প্যানেল পিন নাম্বার দিন:");
+        if (pin === PIN_CODE) {
+            switchTab('admin-view');
+            loadAdminData();
+        } else if (pin !== null) {
+            alert("❌ Incorrect Admin PIN!");
+        }
+    }
+
+    function openWithdraw() {
+        switchTab('withdraw-view');
+    }
+
+    // ================= 4. POST TASK =================
+    function postTask() {
+        const title = document.getElementById('task-title').value.trim();
+        const category = document.getElementById('task-category').value.trim();
+        const desc = document.getElementById('task-desc').value.trim();
+        const slots = document.getElementById('task-slots').value;
+        const reward = document.getElementById('task-reward').value;
+
+        if(!title || !category || !desc || !slots || !reward) return alert("Please fill all fields!");
+
+        db.ref('tasks').push({
+            title: title,
+            category: category,
+            desc: desc,
+            slots: parseInt(slots),
+            reward: parseInt(reward),
+            timestamp: Date.now()
+        }).then(() => {
+            alert("✅ Task Posted Successfully!");
+            document.getElementById('task-title').value = '';
+            document.getElementById('task-category').value = '';
+            document.getElementById('task-desc').value = '';
+            document.getElementById('task-slots').value = '';
+            document.getElementById('task-reward').value = '';
+            switchTab('home-view');
+        });
+    }
+
+    // ================= 5. DELETE TASK FUNCTION =================
+    function deleteTask(event, taskId) {
+        event.stopPropagation(); // Click event জেনো সাবমিট পেইজে না নিয়ে যায়
+        const pin = prompt("পোস্টটি ডিলিট করতে পিন নাম্বার দিন:");
+        if (pin === PIN_CODE) {
+            db.ref('tasks/' + taskId).remove().then(() => {
+                alert("🗑️ Post deleted successfully!");
+            });
+        } else if (pin !== null) {
+            alert("❌ Incorrect PIN!");
+        }
+    }
+
+    // ================= 6. LOAD DATA (USER) =================
+    function loadTasks() {
+        db.ref('tasks').on('value', snap => {
+            const taskList = document.getElementById('task-list');
+            taskList.innerHTML = '';
+            if(snap.exists()){
+                const tasks = [];
+                snap.forEach(child => {
+                    tasks.push({ id: child.key, ...child.val() });
+                });
+                tasks.sort((a, b) => b.timestamp - a.timestamp);
+
+                tasks.forEach(task => {
+                    taskList.innerHTML += `
+                        <div onclick="openTaskSubmit('${task.id}')" class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm cursor-pointer hover:shadow-md transition flex justify-between items-center relative">
+                            <div class="flex items-center pr-8">
+                                <div class="bg-red-100 text-red-600 p-3 rounded-full mr-3">
+                                    <i class="fab fa-google text-xl"></i>
+                                </div>
+                                <div>
+                                    <span class="text-xs bg-gray-100 text-gray-600 font-bold px-2 py-0.5 rounded">${task.category}</span>
+                                    <h3 class="font-bold text-gray-800 text-base mt-1 leading-tight">${task.title}</h3>
+                                    <p class="text-xs text-gray-500 mt-1"><i class="fas fa-users mr-1"></i> Slots: ${task.slots} | Max: 10/User</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end gap-2">
+                                <div class="bg-green-100 text-green-700 font-bold px-2.5 py-1.5 rounded-lg text-sm shadow-sm whitespace-nowrap">
+                                    ৳ ${task.reward}
+                                </div>
+                                <button onclick="deleteTask(event, '${task.id}')" class="text-gray-400 hover:text-red-600 p-1 text-sm transition" title="Delete Post">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                taskList.innerHTML = '<div class="text-gray-500 text-center py-6 bg-white rounded border border-dashed">No tasks available right now.</div>';
+            }
+        });
+    }
+
+    function loadUserData() {
+        db.ref('users/' + currentUser.uid).on('value', snap => {
+            if(snap.exists()){
+                const data = snap.val();
+                document.getElementById('user-balance').innerText = `৳ ${data.balance || 0}`;
+            }
+        });
+    }
+
+    // ================= 7. TASK SUBMISSION =================
+    function openTaskSubmit(taskId) {
+        db.ref('tasks/' + taskId).once('value').then(snap => {
+            if(!snap.exists()) return alert("Task not found!");
+            const task = snap.val();
+            
+            document.getElementById('current-task-id').value = taskId;
+            document.getElementById('current-task-reward').value = task.reward;
+            document.getElementById('submit-view-category').innerText = `Category: ${task.category}`;
+            document.getElementById('submit-view-title').innerText = task.title;
+            document.getElementById('submit-view-desc').innerText = task.desc;
+            document.getElementById('display-reward').innerText = `Reward: ৳ ${task.reward}`;
+            
+            document.getElementById('gmail-name').value = '';
+            document.getElementById('gmail-pass').value = '';
+            switchTab('task-submit-view');
+        });
+    }
+
+    function submitTask() {
+        const taskId = document.getElementById('current-task-id').value;
+        const reward = parseInt(document.getElementById('current-task-reward').value);
+        const gName = document.getElementById('gmail-name').value.trim();
+        const gPass = document.getElementById('gmail-pass').value;
+        
+        if(!gName || !gPass) return alert("Please enter Gmail and Password!");
+
+        const userTaskRef = db.ref(`users/${currentUser.uid}/taskCounts/${taskId}`);
+        
+        userTaskRef.once('value').then(snap => {
+            let count = snap.val() || 0;
+            if (count >= MAX_SUBMISSIONS) {
+                alert("⚠️ Session Expired!\n\nআপনি এই কাজটি সর্বোচ্চ ১০ বার জমা দিয়েছেন। অনুগ্রহ করে হোমপেইজ থেকে অন্য কাজ করুন।");
+                return;
+            }
+            
+            db.ref('submissions').push({
+                taskId: taskId,
+                uid: currentUser.uid,
+                email: gName,
+                password: gPass,
+                reward: reward,
+                status: 'pending',
+                timestamp: Date.now()
+            }).then(() => {
+                userTaskRef.set(count + 1);
+                alert(`✅ Gmail Submitted Successfully!\nSubmission count: ${count + 1}/${MAX_SUBMISSIONS}`);
+                document.getElementById('gmail-name').value = '';
+                document.getElementById('gmail-pass').value = '';
+            }).catch(err => alert(err.message));
+        });
+    }
+
+    // ================= 8. WITHDRAW SYSTEM =================
+    function requestWithdraw() {
+        const bkash = document.getElementById('bkash-number').value.trim();
+        const amount = parseInt(document.getElementById('withdraw-amount').value);
+
+        if(!bkash) return alert("Enter Bkash number!");
+        if(isNaN(amount) || amount < 50) return alert("Minimum withdraw is 50 Taka.");
+        
+        db.ref('users/' + currentUser.uid).once('value').then(snap => {
+            const balance = snap.val().balance || 0;
+            if(balance < amount) return alert("❌ Insufficient Balance!");
+
+            db.ref('withdrawals').push({
+                uid: currentUser.uid,
+                bkash: bkash,
+                amount: amount,
+                status: 'pending',
+                timestamp: Date.now()
+            }).then(() => {
+                db.ref('users/' + currentUser.uid).update({ balance: balance - amount });
+                alert("✅ Withdrawal request sent to Admin!");
+                document.getElementById('bkash-number').value = '';
+                document.getElementById('withdraw-amount').value = '';
+                switchTab('home-view');
+            });
+        });
+    }
+
+    // ================= 9. ADMIN PANEL LOGIC =================
+    function loadAdminData() {
+        const subDiv = document.getElementById('admin-submissions');
+        const withDiv = document.getElementById('admin-withdrawals');
+
+        db.ref('submissions').orderByChild('status').equalTo('pending').on('value', snap => {
+            subDiv.innerHTML = '';
+            if(snap.exists()){
+                snap.forEach(child => {
+                    const data = child.val();
+                    subDiv.innerHTML += `
+                        <div class="border border-gray-200 bg-gray-50 p-3 rounded-lg relative">
+                            <p class="text-sm text-gray-800"><i class="fas fa-envelope text-red-500 mr-1"></i> ${data.email}</p>
+                            <p class="text-sm text-gray-800 mt-1"><i class="fas fa-key text-yellow-600 mr-1"></i> ${data.password}</p>
+                            <span class="absolute top-3 right-3 text-xs bg-green-100 text-green-800 font-bold px-2 py-1 rounded">Reward: ৳${data.reward}</span>
+                            <button onclick="approveSubmission('${child.key}', '${data.uid}', ${data.reward})" class="w-full bg-green-500 hover:bg-green-600 text-white px-3 py-2 text-sm rounded mt-3 font-bold transition shadow">✅ Approve & Pay</button>
+                        </div>
+                    `;
+                });
+            } else {
+                subDiv.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">No pending submissions.</p>';
+            }
+        });
+
+        db.ref('withdrawals').orderByChild('status').equalTo('pending').on('value', snap => {
+            withDiv.innerHTML = '';
+            if(snap.exists()){
+                snap.forEach(child => {
+                    const data = child.val();
+                    withDiv.innerHTML += `
+                        <div class="border border-gray-200 bg-gray-50 p-3 rounded-lg flex justify-between items-center">
+                            <div>
+                                <p class="text-sm font-bold text-gray-800"><i class="fas fa-mobile-alt text-blue-500 mr-1"></i> ${data.bkash}</p>
+                                <p class="text-sm font-bold text-red-600 mt-1">Amount: ৳${data.amount}</p>
+                            </div>
+                            <button onclick="approveWithdrawal('${child.key}')" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 text-sm rounded font-bold transition shadow">Mark Paid</button>
+                        </div>
+                    `;
+                });
+            } else {
+                withDiv.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">No pending withdrawals.</p>';
+            }
+        });
+    }
+
+    function approveSubmission(subId, uid, rewardAmount) {
+        db.ref('submissions/' + subId).update({ status: 'approved' }).then(() => {
+            const userRef = db.ref('users/' + uid);
+            userRef.once('value').then(snap => {
+                const bal = snap.val().balance || 0;
+                userRef.update({ balance: bal + rewardAmount });
+            });
+        });
+    }
+
+    function approveWithdrawal(withId) {
+        db.ref('withdrawals/' + withId).update({ status: 'paid' });
+    }
+</script>
+</body>
+</html>
